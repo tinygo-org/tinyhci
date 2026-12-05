@@ -1,0 +1,12 @@
+#!/bin/sh
+# Unmounts the /media/tinyhci/<label> mounts of the removed device.
+set -e
+
+test -z "$UM_DEVICE" && exit 0
+
+awk -v dev="$UM_DEVICE" '$1 == dev && index($2, "/media/tinyhci/") == 1 {print $2}' /proc/mounts |
+while read -r mount_point; do
+    umount -l "$mount_point"
+done
+
+exit 0

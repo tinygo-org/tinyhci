@@ -1,0 +1,20 @@
+#!/bin/sh
+# Mounts the volume a second time at /media/tinyhci/<label> so tinygo flash can find it.
+set -e
+
+test -z "$UM_DEVICE" && exit 0
+
+label=$(blkid -s LABEL -o value "$UM_DEVICE")
+test -z "$label" && exit 0
+
+mount_point="/media/tinyhci/$label"
+current=$(awk -v mp="$mount_point" '$2 == mp {print $1; exit}' /proc/mounts)
+test "$current" = "$UM_DEVICE" && exit 0
+
+# Remove a stale mount left by a device that is gone.
+if [ -n "$current" ]; then
+    umount -l "$mount_point"
+fi
+
+mkdir -p "$mount_point"
+mount "$UM_DEVICE" "$mount_point" -o "$UM_MOUNTOPTIONS"
