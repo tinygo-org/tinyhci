@@ -121,7 +121,15 @@ func main() {
 				event.WorkflowRun.GetConclusion() == "success" &&
 				event.WorkflowRun.GetName() == "Linux" {
 				b, ok := builds[event.WorkflowRun.GetHeadSHA()]
-				if !ok || len(b.runs) == 0 {
+				if !ok {
+					b = NewBuild(event.WorkflowRun.GetHeadSHA())
+					if err := b.loadPendingCheckRuns(); err != nil {
+						log.Println(err)
+						return
+					}
+					builds[b.sha] = b
+				}
+				if len(b.runs) == 0 {
 					log.Printf("No pending checks for %s\n", event.WorkflowRun.GetHeadSHA())
 					return
 				}
@@ -360,21 +368,9 @@ func handlePreviouslyQueuedBuilds(buildsCh chan *Build) {
 		seen[sha] = true
 
 		build := NewBuild(sha)
-		for _, status := range []string{"in_progress", "queued"} {
-			runs, err := findCheckRuns(sha, status)
-			if err != nil {
-				log.Println(err)
-				return
-			}
-
-			for _, run := range runs {
-				target, err := parseTarget(run.GetName())
-				if err != nil {
-					log.Println(err)
-					continue
-				}
-				build.runs[target] = run
-			}
+		if err := build.loadPendingCheckRuns(); err != nil {
+			log.Println(err)
+			return
 		}
 
 		if len(build.runs) == 0 {
