@@ -271,29 +271,15 @@ func getRecentSuccessfulWorkflowRuns() ([]*github.WorkflowRun, error) {
 }
 
 func getRecentWorkflowRunForSHA(status, sha string) (*github.WorkflowRun, error) {
-	opts := github.ListWorkflowRunsOptions{ListOptions: github.ListOptions{PerPage: 100}}
-	runs, _, err := client.Actions.ListRepositoryWorkflowRuns(context.Background(), ghorg, ghrepo, &opts)
+	opts := github.ListWorkflowRunsOptions{Status: status, HeadSHA: sha}
+	runs, _, err := client.Actions.ListWorkflowRunsByFileName(context.Background(), ghorg, ghrepo, "linux.yml", &opts)
 	if err != nil {
 		return nil, err
 	}
 
-	for _, run := range runs.WorkflowRuns {
-		if run.GetName() != "Linux" {
-			continue
-		}
-
-		opts := github.ListWorkflowJobsOptions{}
-		jobs, _, err := client.Actions.ListWorkflowJobs(context.Background(), ghorg, ghrepo, run.GetID(), &opts)
-		if err != nil {
-			return nil, err
-		}
-
-		for _, job := range jobs.Jobs {
-			if job.GetName() == "build-linux" && job.GetHeadSHA() == sha {
-				return run, nil
-			}
-		}
+	if len(runs.WorkflowRuns) == 0 {
+		return nil, errors.New("no successful workflow found for sha " + sha)
 	}
 
-	return nil, errors.New("no successful workflow found for sha " + sha)
+	return runs.WorkflowRuns[0], nil
 }
