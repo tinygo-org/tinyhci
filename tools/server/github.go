@@ -158,6 +158,27 @@ func (build Build) reloadCheckRuns() error {
 	return nil
 }
 
+// loadPendingCheckRuns loads the queued and in progress check runs from github.
+// The builds map is lost on restart, so this is needed to find them again.
+func (build Build) loadPendingCheckRuns() error {
+	for _, status := range []string{"in_progress", "queued"} {
+		runs, err := findCheckRuns(build.sha, status)
+		if err != nil {
+			return err
+		}
+
+		for _, run := range runs {
+			target, err := parseTarget(run.GetName())
+			if err != nil {
+				log.Println(err)
+				continue
+			}
+			build.runs[target] = run
+		}
+	}
+	return nil
+}
+
 // reload check runs from github for this build
 func findCheckRuns(sha, status string) ([]*github.CheckRun, error) {
 	runs := make([]*github.CheckRun, 0)
@@ -225,7 +246,7 @@ func getTinygoBinaryURLFromGH(runID int64) (string, error) {
 func getRecentSuccessfulWorkflowRuns() ([]*github.WorkflowRun, error) {
 	builds := make([]*github.WorkflowRun, 0)
 
-	opts := github.ListWorkflowRunsOptions{Status: "success"}
+	opts := github.ListWorkflowRunsOptions{Status: "success", ListOptions: github.ListOptions{PerPage: 100}}
 	runs, _, err := client.Actions.ListRepositoryWorkflowRuns(context.Background(), ghorg, ghrepo, &opts)
 	if err != nil {
 		return nil, err
