@@ -247,16 +247,12 @@ func getRecentSuccessfulWorkflowRuns() ([]*github.WorkflowRun, error) {
 	builds := make([]*github.WorkflowRun, 0)
 
 	opts := github.ListWorkflowRunsOptions{Status: "success", ListOptions: github.ListOptions{PerPage: 100}}
-	runs, _, err := client.Actions.ListRepositoryWorkflowRuns(context.Background(), ghorg, ghrepo, &opts)
+	runs, _, err := client.Actions.ListWorkflowRunsByFileName(context.Background(), ghorg, ghrepo, "linux.yml", &opts)
 	if err != nil {
 		return nil, err
 	}
 
 	for _, run := range runs.WorkflowRuns {
-		if run.GetName() != "Linux" {
-			continue
-		}
-
 		opts := github.ListWorkflowJobsOptions{}
 		jobs, _, err := client.Actions.ListWorkflowJobs(context.Background(), ghorg, ghrepo, run.GetID(), &opts)
 		if err != nil {
