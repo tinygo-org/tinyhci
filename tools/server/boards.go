@@ -188,7 +188,7 @@ func (board *Board) flash(sha string) (string, error) {
 		buildTag(sha),
 		"tinygo", "flash",
 		"-size", "short",
-		"-timeout", "30s",
+		"-volume-timeout", "30s",
 		"-target", board.target,
 		"-port=/dev/"+realdev,
 		".")
