@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -188,12 +189,22 @@ func (board *Board) flash(sha string) (string, error) {
 		buildTag(sha),
 		"tinygo", "flash",
 		"-size", "short",
-		"-volume-timeout", "30s",
+		volumeTimeoutFlag(sha), "30s",
 		"-target", board.target,
 		"-port=/dev/"+realdev,
 		".")
 	out, err := exec.Command("docker", args...).CombinedOutput()
 	return string(out), err
+}
+
+// volumeTimeoutFlag returns the MSD volume timeout flag name for the TinyGo in this image.
+// TinyGo 0.45 uses -timeout.
+func volumeTimeoutFlag(sha string) string {
+	out, _ := exec.Command("docker", "run", "--rm", buildTag(sha), "tinygo", "version").CombinedOutput()
+	if strings.HasPrefix(string(out), "tinygo version 0.45.") {
+		return "-timeout"
+	}
+	return "-volume-timeout"
 }
 
 func (board *Board) test() (string, error) {
